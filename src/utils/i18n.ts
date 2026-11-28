@@ -75,6 +75,7 @@ export interface TranslationBundle {
     submitSuccessFallback: string;
     submitErrorFallback: string;
     networkErrorAlert: string;
+    emailjsMissingConfig: string;
   };
   footer: {
     madeWith: string;
@@ -219,6 +220,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         'Không thể gửi lời nhắn lúc này. Vui lòng thử lại sau.',
       networkErrorAlert:
         'Lỗi kết nối mạng. Vui lòng kiểm tra đường truyền và thử lại.',
+      emailjsMissingConfig:
+        'Chưa cấu hình EmailJS. Vui lòng thiết lập các biến môi trường VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID và VITE_EMAILJS_PUBLIC_KEY.',
     },
     footer: {
       madeWith: 'Made with ',
@@ -361,6 +364,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         'Unable to send your message right now. Please try again later.',
       networkErrorAlert:
         'Network error. Please check your connection and try again.',
+      emailjsMissingConfig:
+        'EmailJS is not configured yet. Please set VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, and VITE_EMAILJS_PUBLIC_KEY.',
     },
     footer: {
       madeWith: 'Made with ',

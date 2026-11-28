@@ -3,6 +3,7 @@ import {
   validateContactInput,
   type ContactFieldErrors,
 } from '../utils/contact';
+import { sendContactViaEmailJs } from '../utils/emailjs';
 import { TRANSLATIONS, type Language } from '../utils/i18n';
 
 interface SubmitStatus {
@@ -19,7 +20,7 @@ const POST_SUBMIT_COOLDOWN_MS = 12_000;
 /**
  * Khu vực Liên hệ (#contact) theo bố cục 2 cột:
  * - Cột trái: // contact.jsx, tiêu đề, mô tả.
- * - Cột phải: Card form gửi email thực tế qua /api/contact.
+ * - Cột phải: Card form gửi email trực tiếp qua EmailJS phía máy khách.
  */
 export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
   const c = TRANSLATIONS[lang].contact;
@@ -62,6 +63,12 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
       if (prev.text === TRANSLATIONS[otherLang].contact.formInvalidAlert) {
         return { type: 'error', text: TRANSLATIONS[lang].contact.formInvalidAlert };
       }
+      if (prev.text === TRANSLATIONS[otherLang].contact.emailjsMissingConfig) {
+        return {
+          type: 'error',
+          text: TRANSLATIONS[lang].contact.emailjsMissingConfig,
+        };
+      }
       return prev;
     });
   }, [lang]);
@@ -94,32 +101,28 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(validation.sanitized),
-      });
+      const result = await sendContactViaEmailJs(validation.sanitized);
 
-      const data = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        message?: string;
-        fieldErrors?: ContactFieldErrors;
-      } | null;
-
-      if (!response.ok || !data?.ok) {
-        if (data?.fieldErrors) {
-          setErrors(data.fieldErrors);
+      if (!result.ok) {
+        if (result.code === 'MISSING_CONFIG') {
+          setStatus({
+            type: 'error',
+            text: c.emailjsMissingConfig,
+          });
+          return;
         }
         setStatus({
           type: 'error',
-          text: data?.message || `${c.submitErrorFallback} (HTTP ${response.status})`,
+          text: result.detail
+            ? `${c.submitErrorFallback} (${result.detail})`
+            : c.submitErrorFallback,
         });
         return;
       }
 
       setStatus({
         type: 'success',
-        text: data.message || c.submitSuccessFallback,
+        text: c.submitSuccessFallback,
       });
       setName('');
       setEmail('');
