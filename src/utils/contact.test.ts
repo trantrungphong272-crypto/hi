@@ -72,3 +72,142 @@ test('createRateLimiter blocks rapid repeat submits and burst floods', () => {
   assert.equal(burst.allowed, false);
   assert.ok(burst.retryAfterSeconds > 0);
 });
+
+import { extractClientIp, handleContactSubmission } from './contactService';
+
+test('extractClientIp extracts first forwarded IP or falls back cleanly', () => {
+  assert.equal(
+    extractClientIp({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1' }, '127.0.0.1'),
+    '203.0.113.9'
+  );
+  assert.equal(
+    extractClientIp({ 'x-real-ip': '198.51.100.4' }, '127.0.0.1'),
+    '198.51.100.4'
+  );
+  assert.equal(extractClientIp({}, '127.0.0.1'), '127.0.0.1');
+});
+
+test('handleContactSubmission validates key, sends sanitized Resend request, and handles errors', async () => {
+  const limiter = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 5,
+    minIntervalMs: 1_000,
+  });
+
+  const missingKey = await handleContactSubmission({
+    body: {
+      name: 'Trần Trung Phong',
+      email: 'user@example.com',
+      message: 'Xin chào, mình muốn hợp tác làm web.',
+    },
+    clientIp: '1.1.1.1',
+    env: {},
+    rateLimiter: limiter,
+    now: 1_000,
+  });
+  assert.equal(missingKey.status, 500);
+  assert.equal(missingKey.payload.ok, false);
+  assert.match(missingKey.payload.message, /RESEND_API_KEY/);
+
+  let capturedBody: { html?: string; to?: string[] } = {};
+  let capturedAuth = '';
+  const okRes = await handleContactSubmission({
+    body: {
+      name: 'Phong <script>',
+      email: 'user@example.com',
+      message: 'Tin nhắn hợp lệ có nhiều hơn 10 ký tự.',
+    },
+    clientIp: '1.1.1.1',
+    env: { RESEND_API_KEY: 're_test_key' },
+    rateLimiter: limiter,
+    now: 5_000,
+    fetchImpl: (async (_url, init) => {
+      capturedAuth = String((init?.headers as Record<string, string>)?.Authorization ?? '');
+      capturedBody = JSON.parse(String(init?.body ?? '{}')) as {
+        html?: string;
+        to?: string[];
+      };
+      return new Response(JSON.stringify({ id: 'email_123' }), { status: 200 });
+    }) as typeof fetch,
+  });
+  assert.equal(okRes.status, 200);
+  assert.equal(okRes.payload.ok, true);
+  assert.equal(capturedAuth, 'Bearer re_test_key');
+  assert.match(String(capturedBody.html ?? ''), /&lt;script&gt;/);
+  assert.deepEqual(capturedBody.to, ['kenbaothu02877@gmail.com']);
+
+  const upstreamErr = await handleContactSubmission({
+    body: {
+      name: 'Phong',
+      email: 'user@example.com',
+      message: 'Tin nhắn hợp lệ có nhiều hơn 10 ký tự.',
+    },
+    clientIp: '1.1.1.1',
+    env: { RESEND_API_KEY: 're_bad_key' },
+    rateLimiter: limiter,
+    now: 10_000,
+    fetchImpl: (async () =>
+      new Response(JSON.stringify({ message: 'Invalid API key' }), {
+        status: 403,
+      })) as typeof fetch,
+  });
+  assert.equal(upstreamErr.status, 502);
+  assert.equal(upstreamErr.payload.ok, false);
+});
+
+import { EventEmitter } from 'node:events';
+import vercelContactHandler from '../../api/contact';
+
+function createMockRes() {
+  const headers: Record<string, string> = {};
+  let body = '';
+  const res = {
+    statusCode: 200,
+    setHeader(k: string, v: string) {
+      headers[k.toLowerCase()] = String(v);
+    },
+    end(chunk?: string) {
+      if (chunk) body += chunk;
+    },
+    getHeaders: () => headers,
+    getBody: () => JSON.parse(body || '{}'),
+  };
+  return res;
+}
+
+test('Vercel /api/contact handler rejects non-POST and validates POST body', async () => {
+  const getReq = Object.assign(new EventEmitter(), {
+    method: 'GET',
+    headers: {},
+    socket: { remoteAddress: '127.0.0.1' },
+  });
+  const getRes = createMockRes();
+  await vercelContactHandler(getReq as never, getRes as never);
+  assert.equal(getRes.statusCode, 405);
+  assert.equal(getRes.getHeaders().allow, 'POST');
+
+  const badJsonReq = Object.assign(new EventEmitter(), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{bad json',
+    socket: { remoteAddress: '127.0.0.1' },
+  });
+  const badJsonRes = createMockRes();
+  await vercelContactHandler(badJsonReq as never, badJsonRes as never);
+  assert.equal(badJsonRes.statusCode, 400);
+  assert.equal(badJsonRes.getBody().ok, false);
+
+  const invalidFieldsReq = Object.assign(new EventEmitter(), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: { name: '', email: 'invalid', message: '' },
+    socket: { remoteAddress: '203.0.113.55' },
+  });
+  const invalidFieldsRes = createMockRes();
+  await vercelContactHandler(invalidFieldsReq as never, invalidFieldsRes as never);
+  assert.equal(invalidFieldsRes.statusCode, 400);
+  assert.equal(invalidFieldsRes.getBody().ok, false);
+  assert.ok(invalidFieldsRes.getBody().fieldErrors?.email);
+});
+
+
