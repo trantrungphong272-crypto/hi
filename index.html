@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080812" />
+    <title>Trần Trung Phong — Fullstack Developer</title>
+    <meta
+      name="description"
+      content="Trần Trung Phong — 13 tuổi, Cam Lâm, Khánh Hòa. Học code 2 năm, định hướng IT. Fullstack Developer, Python/C++, siêu nhân đỏ, đá bóng đường phố Brazil."
+    />
+    <meta property="og:title" content="Trần Trung Phong — Fullstack Developer" />
+    <meta property="og:description" content="13 tuổi · Cam Lâm, Khánh Hòa · 2 năm học code · Định hướng IT" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Chống chớp nháy giao diện & khôi phục bảng màu đã lưu trước khi CSS được vẽ -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        try {
+          var savedTheme = localStorage.getItem('ttp-theme');
+          var sysLight = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          var activeTheme = savedTheme || sysLight;
+          root.setAttribute('data-theme', activeTheme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', activeTheme === 'dark' ? '#080812' : '#f6f5fb');
+
+          var savedLang = localStorage.getItem('ttp-lang');
+          if (savedLang === 'en' || savedLang === 'vi') {
+            root.setAttribute('lang', savedLang);
+          }
+        } catch (e) {
+          root.setAttribute('data-theme', 'dark');
+        }
+
+        function hexToRgb(hex) {
+          if (typeof hex !== 'string') return null;
+          var clean = hex.trim().replace(/^#/, '');
+          if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+          var r = parseInt(clean.slice(0, 2), 16);
+          var g = parseInt(clean.slice(2, 4), 16);
+          var b = parseInt(clean.slice(4, 6), 16);
+          return r + ',' + g + ',' + b;
+        }
+
+        try {
+          var rawColors = localStorage.getItem('ttp-colors');
+          if (rawColors) {
+            var parsed = JSON.parse(rawColors);
+            var cssVarMap = [
+              ['accent', '--accent', '--accent-rgb'],
+              ['accent2', '--accent-2', '--accent-2-rgb'],
+              ['accent3', '--accent-3', '--accent-3-rgb'],
+              ['accentWarm', '--accent-warm', '--accent-warm-rgb'],
+            ];
+            for (var i = 0; i < cssVarMap.length; i++) {
+              var item = cssVarMap[i];
+              var val = parsed && parsed[item[0]];
+              var rgb = hexToRgb(val);
+              if (rgb) {
+                root.style.setProperty(item[1], '#' + val.trim().replace(/^#/, '').toLowerCase());
+                root.style.setProperty(item[2], rgb);
+              }
+            }
+            if (parsed && parsed.particle) {
+              var particleRgb = hexToRgb(parsed.particle);
+              if (particleRgb) {
+                root.style.setProperty('--particle-rgb', particleRgb);
+              }
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <style>.reveal{opacity:1 !important;transform:none !important}</style>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
