@@ -19,6 +19,9 @@ export interface TranslationBundle {
     openMenuAria: string;
     closeMenuAria: string;
     mobileAria: string;
+    dockAria: string;
+    customizeColors: string;
+    customizeColorsHint: string;
   };
   hero: {
     badge: string;
@@ -91,6 +94,20 @@ export interface TranslationBundle {
     closeAria: string;
     closeTitle: string;
     autoSaveNote: string;
+    livePreviewLabel: string;
+    livePreviewTitle: string;
+    livePreviewAction: string;
+    applyBtn: string;
+    appliedBtn: string;
+    resetBtn: string;
+    fieldLabels: {
+      accent: string;
+      accent2: string;
+      accent3: string;
+      accentWarm: string;
+      bg: string;
+      particle: string;
+    };
   };
 }
 
@@ -109,9 +126,12 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       langBtnAria: 'Đổi sang tiếng Anh (Switch to English)',
       themeToLightAria: 'Chuyển sang giao diện sáng',
       themeToDarkAria: 'Chuyển sang giao diện tối',
-      openMenuAria: 'Mở menu điều hướng',
-      closeMenuAria: 'Đóng menu điều hướng',
-      mobileAria: 'Điều hướng di động',
+      openMenuAria: 'Mở menu tùy chỉnh',
+      closeMenuAria: 'Đóng menu tùy chỉnh',
+      mobileAria: 'Menu tùy chỉnh bảng màu',
+      dockAria: 'Thanh điều hướng nhanh',
+      customizeColors: 'Tùy chỉnh bảng màu',
+      customizeColorsHint: 'Màu chủ đạo, màu nền & xem trước trực tiếp',
     },
     hero: {
       badge: 'Đang học & sẵn sàng cho dự án mới',
@@ -236,7 +256,21 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       hintClose: 'để đóng',
       closeAria: 'Đóng bảng chỉnh màu',
       closeTitle: 'Đóng (ESC)',
-      autoSaveNote: 'Tự động lưu · Dark & Light',
+      autoSaveNote: 'Lưu vĩnh viễn khi nhấn Áp dụng',
+      livePreviewLabel: 'Xem trước trực tiếp',
+      livePreviewTitle: 'Giao diện mẫu',
+      livePreviewAction: 'Nút nhấn',
+      applyBtn: 'Áp dụng',
+      appliedBtn: 'Đã áp dụng ✓',
+      resetBtn: 'Khôi phục mặc định',
+      fieldLabels: {
+        accent: 'Màu chủ đạo',
+        accent2: 'Màu nhấn phụ',
+        accent3: 'Màu chuyển sắc',
+        accentWarm: 'Màu nhấn ấm',
+        bg: 'Màu nền',
+        particle: 'Màu hạt nền',
+      },
     },
   },
   en: {
@@ -253,9 +287,12 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       langBtnAria: 'Switch to Vietnamese (Chuyển sang tiếng Việt)',
       themeToLightAria: 'Switch to light theme',
       themeToDarkAria: 'Switch to dark theme',
-      openMenuAria: 'Open navigation menu',
-      closeMenuAria: 'Close navigation menu',
-      mobileAria: 'Mobile navigation',
+      openMenuAria: 'Open customize menu',
+      closeMenuAria: 'Close customize menu',
+      mobileAria: 'Palette customization menu',
+      dockAria: 'Quick bottom navigation',
+      customizeColors: 'Customize Palette',
+      customizeColorsHint: 'Primary accent, background & live preview',
     },
     hero: {
       badge: 'Learning & open to new projects',
@@ -380,7 +417,21 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       hintClose: 'to close',
       closeAria: 'Close color customizer',
       closeTitle: 'Close (ESC)',
-      autoSaveNote: 'Auto-saved · Dark & Light',
+      autoSaveNote: 'Saved across reloads when Applied',
+      livePreviewLabel: 'Live Preview',
+      livePreviewTitle: 'Sample Surface',
+      livePreviewAction: 'Accent CTA',
+      applyBtn: 'Apply',
+      appliedBtn: 'Applied ✓',
+      resetBtn: 'Reset to Default',
+      fieldLabels: {
+        accent: 'Primary Color',
+        accent2: 'Secondary Accent',
+        accent3: 'Gradient Purple',
+        accentWarm: 'Warm Accent',
+        bg: 'Background Color',
+        particle: 'Particle Color',
+      },
     },
   },
 };

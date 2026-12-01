@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   extractClientIp,
+  getHealthStatus,
   handleContactSubmission,
 } from './src/utils/contactService.ts';
 
@@ -24,10 +25,10 @@ async function startServer() {
 
   // Healthcheck
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
+    res.json(getHealthStatus());
   });
 
-  // Endpoint gửi email liên hệ thực tế qua Resend API (không lộ bí mật ở frontend)
+  // Endpoint gửi tin nhắn liên hệ tới email chủ website
   app.post('/api/contact', async (req: Request, res: Response) => {
     const clientIp = extractClientIp(req.headers, req.ip || req.socket.remoteAddress);
     const result = await handleContactSubmission({

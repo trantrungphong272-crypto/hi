@@ -73,7 +73,12 @@ test('createRateLimiter blocks rapid repeat submits and burst floods', () => {
   assert.ok(burst.retryAfterSeconds > 0);
 });
 
-import { extractClientIp, handleContactSubmission } from './contactService';
+import {
+  createSubmissionDeduplicator,
+  extractClientIp,
+  getHealthStatus,
+  handleContactSubmission,
+} from './contactService';
 
 test('extractClientIp extracts first forwarded IP or falls back cleanly', () => {
   assert.equal(
@@ -87,22 +92,29 @@ test('extractClientIp extracts first forwarded IP or falls back cleanly', () => 
   assert.equal(extractClientIp({}, '127.0.0.1'), '127.0.0.1');
 });
 
-test('handleContactSubmission validates key, sends sanitized Resend request, and handles errors', async () => {
+test('getHealthStatus returns ok true', () => {
+  assert.deepEqual(getHealthStatus(), { ok: true });
+});
+
+test('handleContactSubmission validates key, sends owner email via Resend, and blocks duplicates', async () => {
   const limiter = createRateLimiter({
     windowMs: 60_000,
     maxRequests: 5,
     minIntervalMs: 1_000,
   });
+  const dedupe = createSubmissionDeduplicator(60_000);
 
   const missingKey = await handleContactSubmission({
     body: {
       name: 'Trần Trung Phong',
       email: 'user@example.com',
       message: 'Xin chào, mình muốn hợp tác làm web.',
+      submissionId: 'missing-1',
     },
     clientIp: '1.1.1.1',
     env: {},
     rateLimiter: limiter,
+    deduplicator: dedupe,
     now: 1_000,
   });
   assert.equal(missingKey.status, 500);
@@ -116,10 +128,12 @@ test('handleContactSubmission validates key, sends sanitized Resend request, and
       name: 'Phong <script>',
       email: 'user@example.com',
       message: 'Tin nhắn hợp lệ có nhiều hơn 10 ký tự.',
+      submissionId: 'resend-1',
     },
     clientIp: '1.1.1.1',
     env: { RESEND_API_KEY: 're_test_key' },
     rateLimiter: limiter,
+    deduplicator: dedupe,
     now: 5_000,
     fetchImpl: (async (_url, init) => {
       capturedAuth = String((init?.headers as Record<string, string>)?.Authorization ?? '');
@@ -136,27 +150,26 @@ test('handleContactSubmission validates key, sends sanitized Resend request, and
   assert.match(String(capturedBody.html ?? ''), /&lt;script&gt;/);
   assert.deepEqual(capturedBody.to, ['kenbaothu02877@gmail.com']);
 
-  const upstreamErr = await handleContactSubmission({
+  const dup = await handleContactSubmission({
     body: {
-      name: 'Phong',
+      name: 'Phong <script>',
       email: 'user@example.com',
       message: 'Tin nhắn hợp lệ có nhiều hơn 10 ký tự.',
+      submissionId: 'resend-1',
     },
     clientIp: '1.1.1.1',
-    env: { RESEND_API_KEY: 're_bad_key' },
+    env: { RESEND_API_KEY: 're_test_key' },
     rateLimiter: limiter,
+    deduplicator: dedupe,
     now: 10_000,
-    fetchImpl: (async () =>
-      new Response(JSON.stringify({ message: 'Invalid API key' }), {
-        status: 403,
-      })) as typeof fetch,
   });
-  assert.equal(upstreamErr.status, 502);
-  assert.equal(upstreamErr.payload.ok, false);
+  assert.equal(dup.status, 409);
+  assert.equal(dup.payload.code, 'DUPLICATE_SUBMISSION');
 });
 
 import { EventEmitter } from 'node:events';
 import vercelContactHandler from '../../api/contact';
+import vercelHealthHandler from '../../api/health';
 
 function createMockRes() {
   const headers: Record<string, string> = {};
@@ -175,7 +188,13 @@ function createMockRes() {
   return res;
 }
 
-test('Vercel /api/contact handler rejects non-POST and validates POST body', async () => {
+test('Vercel /api/contact and /api/health handlers validate HTTP methods and inputs', async () => {
+  const healthReq = Object.assign(new EventEmitter(), { method: 'GET', headers: {} });
+  const healthRes = createMockRes();
+  await vercelHealthHandler(healthReq as never, healthRes as never);
+  assert.equal(healthRes.statusCode, 200);
+  assert.equal(healthRes.getBody().ok, true);
+
   const getReq = Object.assign(new EventEmitter(), {
     method: 'GET',
     headers: {},

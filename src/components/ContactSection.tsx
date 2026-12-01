@@ -3,7 +3,11 @@ import {
   validateContactInput,
   type ContactFieldErrors,
 } from '../utils/contact';
-import { sendContactViaEmailJs } from '../utils/emailjs';
+import {
+  getMissingEmailJsKeys,
+  readEmailJsConfig,
+  sendContactViaEmailJs,
+} from '../utils/emailjs';
 import { TRANSLATIONS, type Language } from '../utils/i18n';
 
 interface SubmitStatus {
@@ -17,10 +21,17 @@ interface ContactSectionProps {
 
 const POST_SUBMIT_COOLDOWN_MS = 12_000;
 
+function generateSubmissionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `sub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 /**
  * Khu vực Liên hệ (#contact) theo bố cục 2 cột:
  * - Cột trái: // contact.jsx, tiêu đề, mô tả.
- * - Cột phải: Card form gửi email trực tiếp qua EmailJS phía máy khách.
+ * - Cột phải: Card form gửi tin nhắn (qua EmailJS nếu đã cấu hình hoặc /api/contact).
  */
 export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
   const c = TRANSLATIONS[lang].contact;
@@ -34,6 +45,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
   const [status, setStatus] = useState<SubmitStatus | null>(null);
 
   const cooldownTimerRef = useRef<number | null>(null);
+  const activeSubmissionIdRef = useRef<string | null>(null);
   const latestValuesRef = useRef({ name, email, message });
   latestValuesRef.current = { name, email, message };
 
@@ -63,12 +75,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
       if (prev.text === TRANSLATIONS[otherLang].contact.formInvalidAlert) {
         return { type: 'error', text: TRANSLATIONS[lang].contact.formInvalidAlert };
       }
-      if (prev.text === TRANSLATIONS[otherLang].contact.emailjsMissingConfig) {
-        return {
-          type: 'error',
-          text: TRANSLATIONS[lang].contact.emailjsMissingConfig,
-        };
-      }
       return prev;
     });
   }, [lang]);
@@ -96,34 +102,69 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
       return;
     }
 
+    if (!activeSubmissionIdRef.current) {
+      activeSubmissionIdRef.current = generateSubmissionId();
+    }
+
     setErrors({});
     setStatus(null);
     setIsSubmitting(true);
 
     try {
-      const result = await sendContactViaEmailJs(validation.sanitized);
+      const emailJsConfig = readEmailJsConfig();
+      const emailJsConfigured = getMissingEmailJsKeys(emailJsConfig).length === 0;
 
-      if (!result.ok) {
-        if (result.code === 'MISSING_CONFIG') {
+      if (emailJsConfigured) {
+        const result = await sendContactViaEmailJs(validation.sanitized);
+        if (!result.ok) {
           setStatus({
             type: 'error',
-            text: c.emailjsMissingConfig,
+            text: result.detail
+              ? `${c.submitErrorFallback} (${result.detail})`
+              : c.submitErrorFallback,
           });
           return;
         }
+        activeSubmissionIdRef.current = null;
         setStatus({
-          type: 'error',
-          text: result.detail
-            ? `${c.submitErrorFallback} (${result.detail})`
-            : c.submitErrorFallback,
+          type: 'success',
+          text: c.submitSuccessFallback,
         });
-        return;
+      } else {
+        const response = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...validation.sanitized,
+            submissionId: activeSubmissionIdRef.current,
+          }),
+        });
+
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          message?: string;
+          fieldErrors?: ContactFieldErrors;
+        } | null;
+
+        if (!response.ok || !data?.ok) {
+          if (data?.fieldErrors) {
+            setErrors(data.fieldErrors);
+          }
+          setStatus({
+            type: 'error',
+            text:
+              data?.message || `${c.submitErrorFallback} (HTTP ${response.status})`,
+          });
+          return;
+        }
+
+        activeSubmissionIdRef.current = null;
+        setStatus({
+          type: 'success',
+          text: lang === 'vi' ? data.message || c.submitSuccessFallback : c.submitSuccessFallback,
+        });
       }
 
-      setStatus({
-        type: 'success',
-        text: c.submitSuccessFallback,
-      });
       setName('');
       setEmail('');
       setMessage('');
@@ -286,7 +327,39 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ lang }) => {
                   role={status.type === 'error' ? 'alert' : 'status'}
                   aria-live="polite"
                 >
-                  {status.text}
+                  <span className="contact-alert-icon" aria-hidden="true">
+                    {status.type === 'success' ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="17"
+                        height="17"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="m8.5 12.2 2.4 2.4 4.8-5.1" />
+                      </svg>
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="17"
+                        height="17"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="9.5" />
+                        <path d="M12 8v4.5" />
+                        <path d="M12 16h.01" />
+                      </svg>
+                    )}
+                  </span>
+                  <span>{status.text}</span>
                 </div>
               )}
             </form>

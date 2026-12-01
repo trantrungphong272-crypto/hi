@@ -8,6 +8,7 @@ export type ColorKey =
   | 'accent2'
   | 'accent3'
   | 'accentWarm'
+  | 'bg'
   | 'particle';
 
 export interface ColorPalette {
@@ -15,6 +16,7 @@ export interface ColorPalette {
   accent2: string;
   accent3: string;
   accentWarm: string;
+  bg: string;
   particle: string;
 }
 
@@ -23,14 +25,19 @@ export interface StoredColorOverrides {
   accent2?: string;
   accent3?: string;
   accentWarm?: string;
+  bg?: string;
   particle?: string;
 }
+
+export const DARK_BG_DEFAULT = '#080812';
+export const LIGHT_BG_DEFAULT = '#f6f5fb';
 
 export const DEFAULT_COLORS: ColorPalette = {
   accent: '#ff2daa',
   accent2: '#7c5cff',
   accent3: '#a855f7',
   accentWarm: '#ff6ac2',
+  bg: DARK_BG_DEFAULT,
   particle: '#ff4db8',
 };
 
@@ -47,6 +54,7 @@ export const COLOR_FIELDS: readonly ColorFieldMeta[] = [
   { key: 'accent2', label: 'Secondary Color', cssVar: '--accent-2' },
   { key: 'accent3', label: 'Third Color', cssVar: '--accent-3' },
   { key: 'accentWarm', label: 'Warm Color', cssVar: '--accent-warm' },
+  { key: 'bg', label: 'Background Color', cssVar: '--bg' },
   { key: 'particle', label: 'Particle Color', cssVar: '--particle-rgb' },
 ];
 
@@ -87,6 +95,33 @@ export function hexToRgbTriplet(hex: string): string | null {
 }
 
 /**
+ * Điều chỉnh nhẹ độ sáng cho màu nền phụ `--bg-2` dựa trên `--bg`.
+ */
+export function shiftHexBrightness(hex: string, delta: number): string | null {
+  const normalized = normalizeHex(hex);
+  if (!normalized) return null;
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  const r = clamp(parseInt(normalized.slice(1, 3), 16) + delta);
+  const g = clamp(parseInt(normalized.slice(3, 5), 16) + delta);
+  const b = clamp(parseInt(normalized.slice(5, 7), 16) + delta);
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/**
+ * Xác định màu HEX thuộc tông sáng hay tối dựa trên độ chói tương đối (luminance).
+ */
+export function isLightHexColor(hex: string): boolean {
+  const normalized = normalizeHex(hex);
+  if (!normalized) return false;
+  const r = parseInt(normalized.slice(1, 3), 16) / 255;
+  const g = parseInt(normalized.slice(3, 5), 16) / 255;
+  const b = parseInt(normalized.slice(5, 7), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance >= 0.45;
+}
+
+/**
  * Đọc và kiểm tra tính hợp lệ của JSON màu tùy chỉnh từ localStorage.
  */
 export function parseStoredColors(raw: string | null): StoredColorOverrides {
@@ -101,6 +136,7 @@ export function parseStoredColors(raw: string | null): StoredColorOverrides {
       'accent2',
       'accent3',
       'accentWarm',
+      'bg',
       'particle',
     ];
 
@@ -151,6 +187,24 @@ export function clearStoredColors(storage?: Storage): void {
 }
 
 /**
+ * So sánh 2 tập màu tùy chỉnh để biết có thay đổi chưa lưu hay không.
+ */
+export function areColorOverridesEqual(
+  a: StoredColorOverrides,
+  b: StoredColorOverrides
+): boolean {
+  const keys: ColorKey[] = [
+    'accent',
+    'accent2',
+    'accent3',
+    'accentWarm',
+    'bg',
+    'particle',
+  ];
+  return keys.every((key) => normalizeHex(a[key]) === normalizeHex(b[key]));
+}
+
+/**
  * Trả về bảng màu đang hiển thị trên UI dựa trên cấu hình đã lưu và theme hiện tại.
  */
 export function getEffectiveColors(
@@ -162,6 +216,9 @@ export function getEffectiveColors(
     accent2: overrides.accent2 ?? DEFAULT_COLORS.accent2,
     accent3: overrides.accent3 ?? DEFAULT_COLORS.accent3,
     accentWarm: overrides.accentWarm ?? DEFAULT_COLORS.accentWarm,
+    bg:
+      overrides.bg ??
+      (theme === 'light' ? LIGHT_BG_DEFAULT : DARK_BG_DEFAULT),
     particle:
       overrides.particle ??
       (theme === 'light' ? LIGHT_PARTICLE_DEFAULT : DEFAULT_COLORS.particle),
@@ -194,6 +251,52 @@ export function applyColorsToRoot(
     }
   }
 
+  const bgHex = normalizeHex(overrides.bg);
+  const contrastProps = [
+    '--text',
+    '--muted',
+    '--surface',
+    '--surface-2',
+    '--border',
+    '--border-strong',
+    '--nav-bg',
+    '--nav-bg-compact',
+    '--mobile-menu-bg',
+  ];
+  if (bgHex) {
+    const isLightBg = isLightHexColor(bgHex);
+    const bg2Hex = shiftHexBrightness(bgHex, isLightBg ? -10 : 12) ?? bgHex;
+    root.style.setProperty('--bg', bgHex);
+    root.style.setProperty('--bg-2', bg2Hex);
+    if (isLightBg) {
+      root.style.setProperty('--text', '#0f1020');
+      root.style.setProperty('--muted', '#565872');
+      root.style.setProperty('--surface', 'rgba(255,255,255,.78)');
+      root.style.setProperty('--surface-2', 'rgba(255,255,255,.96)');
+      root.style.setProperty('--border', 'rgba(15,16,32,.10)');
+      root.style.setProperty('--border-strong', 'rgba(15,16,32,.18)');
+      root.style.setProperty('--nav-bg', 'rgba(255,255,255,.74)');
+      root.style.setProperty('--nav-bg-compact', 'rgba(255,255,255,.92)');
+      root.style.setProperty('--mobile-menu-bg', 'rgba(255,255,255,.92)');
+    } else {
+      root.style.setProperty('--text', '#f5f5f7');
+      root.style.setProperty('--muted', 'rgba(245,245,247,.72)');
+      root.style.setProperty('--surface', 'rgba(18,18,31,.72)');
+      root.style.setProperty('--surface-2', 'rgba(28,28,48,.88)');
+      root.style.setProperty('--border', 'rgba(255,255,255,.12)');
+      root.style.setProperty('--border-strong', 'rgba(255,255,255,.20)');
+      root.style.setProperty('--nav-bg', 'rgba(18,18,31,.66)');
+      root.style.setProperty('--nav-bg-compact', 'rgba(12,12,22,.86)');
+      root.style.setProperty('--mobile-menu-bg', 'rgba(18,18,31,.88)');
+    }
+  } else {
+    root.style.removeProperty('--bg');
+    root.style.removeProperty('--bg-2');
+    for (const prop of contrastProps) {
+      root.style.removeProperty(prop);
+    }
+  }
+
   const particleHex = normalizeHex(overrides.particle);
   const particleRgb = particleHex ? hexToRgbTriplet(particleHex) : null;
   if (particleRgb) {
@@ -218,6 +321,17 @@ export function resetRootColors(
     '--accent-3-rgb',
     '--accent-warm',
     '--accent-warm-rgb',
+    '--bg',
+    '--bg-2',
+    '--text',
+    '--muted',
+    '--surface',
+    '--surface-2',
+    '--border',
+    '--border-strong',
+    '--nav-bg',
+    '--nav-bg-compact',
+    '--mobile-menu-bg',
     '--particle-rgb',
   ];
   for (const prop of props) {

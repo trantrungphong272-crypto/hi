@@ -5,6 +5,7 @@ import { MagicNavbar } from './components/MagicNavbar';
 import {
   THEME_STORAGE_KEY,
   applyColorsToRoot,
+  areColorOverridesEqual,
   clearStoredColors,
   getEffectiveColors,
   loadStoredColors,
@@ -24,6 +25,7 @@ import {
   toggleLanguage,
   type Language,
 } from './utils/i18n';
+import { computeScrollProgress, splitGraphemes } from './utils/navbar';
 
 function getInitialTheme(): ThemeMode {
   if (typeof document !== 'undefined') {
@@ -39,13 +41,24 @@ export default function App() {
   const [colorOverrides, setColorOverrides] = useState<StoredColorOverrides>(
     () => loadStoredColors()
   );
+  const [draftOverrides, setDraftOverrides] = useState<StoredColorOverrides>(
+    () => loadStoredColors()
+  );
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [justApplied, setJustApplied] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const appliedTimerRef = useRef<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const typedRef = useRef<HTMLSpanElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const manualNavLockUntilRef = useRef<number>(0);
+
+  const handleSelectSection = useCallback((sectionId: string) => {
+    manualNavLockUntilRef.current = performance.now() + 850;
+    setActiveSection(sectionId);
+  }, []);
 
   const t = TRANSLATIONS[lang];
 
@@ -95,9 +108,33 @@ export default function App() {
   };
 
   /* =====================================================
-     2. ÁP DỤNG & LƯU BẢNG MÀU TÙY CHỈNH
+     2. ÁP DỤNG, XEM TRƯỚC TRỰC TIẾP & LƯU BẢNG MÀU TÙY CHỈNH
      ===================================================== */
+  const activePreviewOverrides = customizerOpen ? draftOverrides : colorOverrides;
+
   useEffect(() => {
+    applyColorsToRoot(activePreviewOverrides);
+    document.dispatchEvent(new CustomEvent('colorchange'));
+  }, [activePreviewOverrides]);
+
+  useEffect(() => {
+    return () => {
+      if (appliedTimerRef.current !== null) {
+        window.clearTimeout(appliedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleOpenCustomizer = useCallback(() => {
+    setDraftOverrides(colorOverrides);
+    setJustApplied(false);
+    setCustomizerOpen(true);
+  }, [colorOverrides]);
+
+  const handleCloseCustomizer = useCallback(() => {
+    setCustomizerOpen(false);
+    setDraftOverrides(colorOverrides);
+    setJustApplied(false);
     applyColorsToRoot(colorOverrides);
     document.dispatchEvent(new CustomEvent('colorchange'));
   }, [colorOverrides]);
@@ -106,19 +143,36 @@ export default function App() {
     const normalized = normalizeHex(rawHex);
     if (!normalized) return;
 
-    setColorOverrides((prev) => {
+    setJustApplied(false);
+    setDraftOverrides((prev) => {
       const next: StoredColorOverrides = { ...prev, [key]: normalized };
       applyColorsToRoot(next);
-      saveStoredColors(next);
       document.dispatchEvent(new CustomEvent('colorchange'));
       return next;
     });
   }, []);
 
+  const handleApplyColors = useCallback(() => {
+    const committed: StoredColorOverrides = { ...draftOverrides };
+    setColorOverrides(committed);
+    applyColorsToRoot(committed);
+    saveStoredColors(committed);
+    document.dispatchEvent(new CustomEvent('colorchange'));
+    setJustApplied(true);
+    if (appliedTimerRef.current !== null) {
+      window.clearTimeout(appliedTimerRef.current);
+    }
+    appliedTimerRef.current = window.setTimeout(() => {
+      setJustApplied(false);
+    }, 1800);
+  }, [draftOverrides]);
+
   const handleResetColors = useCallback(() => {
     clearStoredColors();
     resetRootColors();
     setColorOverrides({});
+    setDraftOverrides({});
+    setJustApplied(false);
     document.dispatchEvent(new CustomEvent('colorchange'));
   }, []);
 
@@ -128,7 +182,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setCustomizerOpen((open) => (open ? false : open));
+        if (customizerOpen) handleCloseCustomizer();
         return;
       }
 
@@ -140,13 +194,17 @@ export default function App() {
         )
       ) {
         e.preventDefault();
-        setCustomizerOpen((open) => !open);
+        if (customizerOpen) {
+          handleCloseCustomizer();
+        } else {
+          handleOpenCustomizer();
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [customizerOpen, handleCloseCustomizer, handleOpenCustomizer]);
 
   /* =====================================================
      4. TYPING EFFECT (CẬP NHẬT THEO NGÔN NGỮ)
@@ -165,6 +223,7 @@ export default function App() {
       return;
     }
 
+    const roleGraphemes = roles.map((role) => splitGraphemes(role));
     typedEl.textContent = '';
     let ri = 0;
     let ci = 0;
@@ -172,18 +231,18 @@ export default function App() {
     let timerId: number | null = null;
 
     const tick = () => {
-      const word = roles[ri];
+      const letters = roleGraphemes[ri];
       ci += deleting ? -1 : 1;
-      typedEl.textContent = word.slice(0, ci);
+      typedEl.textContent = letters.slice(0, ci).join('');
 
       let delay = deleting ? 42 : 82;
 
-      if (!deleting && ci === word.length) {
+      if (!deleting && ci === letters.length) {
         deleting = true;
         delay = 1700;
       } else if (deleting && ci === 0) {
         deleting = false;
-        ri = (ri + 1) % roles.length;
+        ri = (ri + 1) % roleGraphemes.length;
         delay = 340;
       }
 
@@ -459,12 +518,19 @@ export default function App() {
 
     const onScroll = () => {
       const st = window.pageYOffset || document.documentElement.scrollTop || 0;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const docHeight = document.documentElement.scrollHeight;
+      const winHeight = window.innerHeight;
       if (progressRef.current) {
-        progressRef.current.style.width = `${max > 0 ? (st / max) * 100 : 0}%`;
+        const ratio = computeScrollProgress(st, docHeight, winHeight);
+        progressRef.current.style.transform = `scaleX(${ratio})`;
+      }
+      if (performance.now() < manualNavLockUntilRef.current) {
+        return;
       }
       if (st <= 32) {
         setActiveSection('#home');
+      } else if (st + winHeight >= docHeight - 28) {
+        setActiveSection('#contact');
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -479,6 +545,7 @@ export default function App() {
     if ('IntersectionObserver' in window && sections.length) {
       spy = new IntersectionObserver(
         (entries) => {
+          if (performance.now() < manualNavLockUntilRef.current) return;
           entries.forEach((entry) => {
             if (!entry.isIntersecting) return;
             setActiveSection(`#${entry.target.id}`);
@@ -496,7 +563,11 @@ export default function App() {
     };
   }, []);
 
-  const effectiveColors = getEffectiveColors(colorOverrides, theme);
+  const effectiveColors = getEffectiveColors(activePreviewOverrides, theme);
+  const hasPendingChanges = !areColorOverridesEqual(
+    draftOverrides,
+    colorOverrides
+  );
   const currentYear = new Date().getFullYear();
 
   return (
@@ -516,9 +587,10 @@ export default function App() {
         lang={lang}
         theme={theme}
         activeSection={activeSection}
-        onSelectSection={setActiveSection}
+        onSelectSection={handleSelectSection}
         onToggleLanguage={handleToggleLanguage}
         onToggleTheme={handleToggleTheme}
+        onOpenCustomizer={handleOpenCustomizer}
         themeBtnRef={themeBtnRef}
       />
 
@@ -638,6 +710,8 @@ export default function App() {
                             id="avatarImg"
                             src="/src/assets/images/avatar_sharp_1795833899026.jpg"
                             alt={t.hero.avatarAlt}
+                            decoding="async"
+                            fetchPriority="high"
                             referrerPolicy="no-referrer"
                             onError={() => setAvatarError(true)}
                           />
@@ -785,14 +859,17 @@ export default function App() {
         </div>
       </footer>
 
-      {/* ================= COLOR CUSTOMIZER (NHẤN PHÍM E) ================= */}
+      {/* ================= COLOR CUSTOMIZER (NHẤN PHÍM E HOẶC MENU) ================= */}
       <ColorCustomizer
         lang={lang}
         isOpen={customizerOpen}
         colors={effectiveColors}
+        hasPendingChanges={hasPendingChanges}
+        justApplied={justApplied}
         onColorChange={handleColorChange}
+        onApply={handleApplyColors}
         onReset={handleResetColors}
-        onClose={() => setCustomizerOpen(false)}
+        onClose={handleCloseCustomizer}
       />
     </>
   );

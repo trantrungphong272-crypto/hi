@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DARK_BG_DEFAULT,
   DEFAULT_COLORS,
+  LIGHT_BG_DEFAULT,
   LIGHT_PARTICLE_DEFAULT,
+  areColorOverridesEqual,
   getEffectiveColors,
   hexToRgbTriplet,
+  isLightHexColor,
   isTextInputTarget,
   normalizeHex,
   parseStoredColors,
+  shiftHexBrightness,
   shouldToggleCustomizer,
 } from './colors';
 
@@ -45,16 +50,38 @@ test('parseStoredColors filters invalid entries and handles corrupt JSON safely'
   );
 });
 
-test('getEffectiveColors merges overrides and respects dark/light particle defaults', () => {
+test('getEffectiveColors merges overrides and respects dark/light particle and bg defaults', () => {
   assert.deepEqual(getEffectiveColors({}, 'dark'), DEFAULT_COLORS);
+  assert.equal(getEffectiveColors({}, 'dark').bg, DARK_BG_DEFAULT);
+  assert.equal(getEffectiveColors({}, 'light').bg, LIGHT_BG_DEFAULT);
   assert.equal(
     getEffectiveColors({}, 'light').particle,
     LIGHT_PARTICLE_DEFAULT
   );
   assert.equal(
+    getEffectiveColors({ particle: '#00ffcc', bg: '#101426' }, 'light').bg,
+    '#101426'
+  );
+  assert.equal(
     getEffectiveColors({ particle: '#00ffcc' }, 'light').particle,
     '#00ffcc'
   );
+});
+
+test('shiftHexBrightness and areColorOverridesEqual work deterministically', () => {
+  assert.equal(shiftHexBrightness('#000000', 12), '#0c0c0c');
+  assert.equal(shiftHexBrightness('#ffffff', 20), '#ffffff');
+  assert.equal(shiftHexBrightness('xyz', 10), null);
+  assert.equal(
+    areColorOverridesEqual({ accent: '#FF2DAA' }, { accent: '#ff2daa' }),
+    true
+  );
+  assert.equal(
+    areColorOverridesEqual({ accent: '#ff2daa' }, { accent: '#00e5a3' }),
+    false
+  );
+  assert.equal(isLightHexColor('#f6f5fb'), true);
+  assert.equal(isLightHexColor('#101426'), false);
 });
 
 test('shouldToggleCustomizer triggers on E outside text inputs and ignores editable targets', () => {

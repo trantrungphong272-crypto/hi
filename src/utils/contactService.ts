@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import {
   createRateLimiter,
   escapeHtml,
+  stripControlChars,
   validateContactInput,
   type ContactFieldErrors,
 } from './contact.ts';
@@ -15,12 +17,42 @@ const defaultRateLimiter = createRateLimiter({
   minIntervalMs: 15 * 1000,
 });
 
+export interface SubmissionDeduplicator {
+  checkAndMark: (key: string, now?: number) => boolean;
+}
+
+/**
+ * Chống gửi trùng lặp khi người dùng bấm nút nhiều lần hoặc trình duyệt retry cùng nội dung.
+ */
+export function createSubmissionDeduplicator(
+  ttlMs: number = 60_000
+): SubmissionDeduplicator {
+  const seen = new Map<string, number>();
+
+  return {
+    checkAndMark(key: string, now: number = Date.now()): boolean {
+      for (const [k, expiresAt] of seen.entries()) {
+        if (expiresAt <= now) seen.delete(k);
+      }
+      const existing = seen.get(key);
+      if (existing && existing > now) {
+        return false;
+      }
+      seen.set(key, now + ttlMs);
+      return true;
+    },
+  };
+}
+
+const defaultDeduplicator = createSubmissionDeduplicator(60_000);
+
 export interface ContactServiceResult {
   status: number;
   headers?: Record<string, string>;
   payload: {
     ok: boolean;
     message: string;
+    code?: string;
     fieldErrors?: ContactFieldErrors;
   };
 }
@@ -31,6 +63,7 @@ export interface ContactServiceOptions {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   rateLimiter?: ReturnType<typeof createRateLimiter>;
+  deduplicator?: SubmissionDeduplicator;
   now?: number;
 }
 
@@ -52,26 +85,19 @@ export function extractClientIp(
   return fallbackAddress || 'unknown';
 }
 
+export function getHealthStatus(): { ok: boolean } {
+  return { ok: true };
+}
+
 export async function handleContactSubmission({
   body,
   clientIp,
   env = process.env,
   fetchImpl = fetch,
   rateLimiter = defaultRateLimiter,
+  deduplicator = defaultDeduplicator,
   now = Date.now(),
 }: ContactServiceOptions): Promise<ContactServiceResult> {
-  const rateCheck = rateLimiter.check(clientIp, now);
-  if (!rateCheck.allowed) {
-    return {
-      status: 429,
-      headers: { 'Retry-After': String(rateCheck.retryAfterSeconds) },
-      payload: {
-        ok: false,
-        message: `Bạn gửi hơi nhanh, vui lòng thử lại sau ${rateCheck.retryAfterSeconds} giây.`,
-      },
-    };
-  }
-
   const normalizedBody =
     body && typeof body === 'object' && !Array.isArray(body)
       ? (body as Record<string, unknown>)
@@ -90,6 +116,43 @@ export async function handleContactSubmission({
   }
 
   const { name, email, message } = validation.sanitized;
+
+  const submissionId =
+    typeof normalizedBody?.submissionId === 'string'
+      ? normalizedBody.submissionId.trim().slice(0, 64)
+      : '';
+  const dedupeSeed = submissionId
+    ? `id:${clientIp}:${submissionId}`
+    : `payload:${clientIp}:${crypto
+        .createHash('sha256')
+        .update(`${email.toLowerCase()}\n${message}`)
+        .digest('hex')
+        .slice(0, 24)}`;
+
+  if (!deduplicator.checkAndMark(dedupeSeed, now)) {
+    return {
+      status: 409,
+      payload: {
+        ok: false,
+        code: 'DUPLICATE_SUBMISSION',
+        message: 'Yêu cầu này đã được gửi trước đó. Vui lòng chờ giây lát.',
+      },
+    };
+  }
+
+  const rateCheck = rateLimiter.check(clientIp, now);
+  if (!rateCheck.allowed) {
+    return {
+      status: 429,
+      headers: { 'Retry-After': String(rateCheck.retryAfterSeconds) },
+      payload: {
+        ok: false,
+        code: 'RATE_LIMITED',
+        message: `Bạn gửi hơi nhanh, vui lòng thử lại sau ${rateCheck.retryAfterSeconds} giây.`,
+      },
+    };
+  }
+
   const apiKey = (env.RESEND_API_KEY || '').trim();
   const toEmail =
     (env.CONTACT_TO_EMAIL || '').trim() || DEFAULT_RECIPIENT_EMAIL;
@@ -100,22 +163,23 @@ export async function handleContactSubmission({
       status: 500,
       payload: {
         ok: false,
+        code: 'EMAIL_SERVICE_UNCONFIGURED',
         message:
-          'Chưa cấu hình biến môi trường RESEND_API_KEY trên server (AI Studio Secrets hoặc Vercel Environment Variables).',
+          'Chưa cấu hình biến môi trường RESEND_API_KEY trên server (hoặc EmailJS trên client).',
       },
     };
   }
 
   const htmlBody = `
-      <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#0b1020;color:#e9eefc;border-radius:12px;">
-        <h2 style="margin:0 0 16px;color:#4f8cff;">Tin nhắn mới từ Portfolio</h2>
+      <div style="font-family:Inter,'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#0b1020;color:#e9eefc;border-radius:12px;">
+        <h2 style="margin:0 0 16px;color:#ff2daa;">Tin nhắn mới từ Portfolio</h2>
         <p style="margin:0 0 8px;"><strong>Họ và tên:</strong> ${escapeHtml(name)}</p>
         <p style="margin:0 0 16px;"><strong>E-mail:</strong> ${escapeHtml(email)}</p>
         <div style="padding:16px;background:rgba(255,255,255,0.06);border-radius:8px;white-space:pre-wrap;line-height:1.6;">
           ${escapeHtml(message)}
         </div>
       </div>
-    `;
+    `.trim();
 
   const textBody = [
     'Tin nhắn mới từ Portfolio',
@@ -137,7 +201,7 @@ export async function handleContactSubmission({
         from: fromEmail,
         to: [toEmail],
         reply_to: email,
-        subject: `[Portfolio] Lời nhắn mới từ ${name}`,
+        subject: `[Portfolio] Lời nhắn mới từ ${stripControlChars(name)}`,
         html: htmlBody,
         text: textBody,
       }),
@@ -146,7 +210,6 @@ export async function handleContactSubmission({
     if (!upstream.ok) {
       const errData = (await upstream.json().catch(() => null)) as {
         message?: string;
-        name?: string;
       } | null;
       const rawErrMsg = errData?.message || '';
       console.error(
@@ -177,7 +240,7 @@ export async function handleContactSubmission({
       status: 200,
       payload: {
         ok: true,
-        message: 'Đã gửi lời nhắn thành công! Mình sẽ phản hồi sớm nhất.',
+        message: 'Đã gửi lời nhắn thành công! Mình sẽ phản hồi trong thời gian sớm nhất.',
       },
     };
   } catch (error) {

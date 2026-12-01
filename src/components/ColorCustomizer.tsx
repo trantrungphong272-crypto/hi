@@ -10,20 +10,26 @@ interface ColorCustomizerProps {
   lang: Language;
   isOpen: boolean;
   colors: ColorPalette;
+  hasPendingChanges: boolean;
+  justApplied: boolean;
   onColorChange: (key: ColorKey, hexValue: string) => void;
+  onApply: () => void;
   onReset: () => void;
   onClose: () => void;
 }
 
 /**
- * Bảng điều chỉnh màu sắc (Color Customizer) dạng Glassmorphism.
- * Mặc định ẩn, bật/tắt bằng phím E, đóng bằng ESC hoặc nút X.
+ * Bảng điều chỉnh màu sắc (Color Customizer) dạng Apple Liquid Glass.
+ * Hỗ trợ xem trước trực tiếp, nút Áp dụng (lưu vĩnh viễn) và Khôi phục mặc định.
  */
 export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
   lang,
   isOpen,
   colors,
+  hasPendingChanges,
+  justApplied,
   onColorChange,
+  onApply,
   onReset,
   onClose,
 }) => {
@@ -40,7 +46,7 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
     >
       <div className="cc-head">
         <div className="cc-title-wrap">
-          <span className="cc-kicker">Color Customizer</span>
+          <span className="cc-kicker">🎨 Liquid Glass Palette</span>
           <h2 className="cc-title">{copy.title}</h2>
           <p className="cc-sub">
             {lang === 'vi' ? 'Nhấn ' : 'Press '}
@@ -72,10 +78,51 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
         </button>
       </div>
 
+      {/* Live Color Preview */}
+      <div
+        className="cc-preview"
+        data-testid="cc-live-preview"
+        style={{
+          background: `radial-gradient(circle at 18% 15%, ${colors.accent}2e, transparent 58%), radial-gradient(circle at 86% 80%, ${colors.accent3}2e, transparent 58%), ${colors.bg}`,
+          borderColor: `${colors.accent}44`,
+        }}
+      >
+        <div className="cc-preview-top">
+          <span className="cc-preview-label">{copy.livePreviewLabel}</span>
+          <div className="cc-preview-dots" aria-hidden="true">
+            <span style={{ background: colors.accent }} />
+            <span style={{ background: colors.accentWarm }} />
+            <span style={{ background: colors.accent3 }} />
+            <span style={{ background: colors.accent2 }} />
+            <span style={{ background: colors.particle }} />
+          </div>
+        </div>
+
+        <div className="cc-preview-body">
+          <span
+            className="cc-preview-title"
+            style={{
+              backgroundImage: `linear-gradient(100deg, ${colors.accent}, ${colors.accentWarm}, ${colors.accent3}, ${colors.accent2})`,
+            }}
+          >
+            {copy.livePreviewTitle}
+          </span>
+          <span
+            className="cc-preview-pill"
+            style={{
+              background: `linear-gradient(135deg, ${colors.accent}, ${colors.accent3})`,
+            }}
+          >
+            {copy.livePreviewAction}
+          </span>
+        </div>
+      </div>
+
       <div className="cc-list">
         {COLOR_FIELDS.map((field) => {
           const inputId = `cc-input-${field.key}`;
           const value = colors[field.key];
+          const label = copy.fieldLabels[field.key] ?? field.label;
           const handleColorEvent = (e: React.FormEvent<HTMLInputElement>) => {
             onColorChange(field.key, e.currentTarget.value);
           };
@@ -84,7 +131,7 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
             <div className="cc-row" key={field.key}>
               <div className="cc-label-group">
                 <label className="cc-label" htmlFor={inputId}>
-                  {field.label}
+                  {label}
                 </label>
                 <span className="cc-var">{field.cssVar}</span>
               </div>
@@ -102,7 +149,7 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
                   type="color"
                   value={value}
                   tabIndex={tabIndex}
-                  aria-label={`${field.label} (${value.toUpperCase()})`}
+                  aria-label={`${label} (${value.toUpperCase()})`}
                   onInput={handleColorEvent}
                   onChange={handleColorEvent}
                 />
@@ -114,29 +161,56 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
 
       <div className="cc-foot">
         <span className="cc-note">{copy.autoSaveNote}</span>
-        <button
-          type="button"
-          className="cc-reset"
-          onClick={onReset}
-          tabIndex={tabIndex}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <div className="cc-actions">
+          <button
+            type="button"
+            className="cc-reset"
+            onClick={onReset}
+            tabIndex={tabIndex}
           >
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-            <path d="M3 3v5h5" />
-          </svg>
-          Reset Colors
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>{copy.resetBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`cc-apply${justApplied ? ' is-applied' : ''}${
+              hasPendingChanges ? ' is-dirty' : ''
+            }`}
+            onClick={onApply}
+            tabIndex={tabIndex}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+            <span>{justApplied ? copy.appliedBtn : copy.applyBtn}</span>
+          </button>
+        </div>
       </div>
     </aside>
   );
 };
+
