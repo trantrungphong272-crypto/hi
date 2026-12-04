@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { ColorCustomizer } from './components/ColorCustomizer';
 import { ContactSection } from './components/ContactSection';
 import { MagicNavbar } from './components/MagicNavbar';
@@ -871,7 +872,9 @@ export default function App() {
         onReset={handleResetColors}
         onClose={handleCloseCustomizer}
       />
+      
+      {/* ================= VERCEL WEB ANALYTICS ================= */}
+      <Analytics />
     </>
   );
 }
-
