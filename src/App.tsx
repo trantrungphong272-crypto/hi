@@ -704,12 +704,12 @@ export default function App() {
                   <div className="orb-aura" aria-hidden="true" />
                   <div className="orb-float">
                     <div className="orb">
-                      <div className="orb-inner orb-photo orb-logo">
+                      <div className="orb-inner orb-photo">
                         {!avatarError ? (
                           <img
                             id="avatarImg"
-                            src="/brand/kenken-logo.png"
-                            alt="KenKen esports logo"
+                            src="/src/assets/images/avatar_sharp_1795833899026.jpg"
+                            alt={t.hero.avatarAlt}
                             decoding="async"
                             fetchPriority="high"
                             referrerPolicy="no-referrer"
