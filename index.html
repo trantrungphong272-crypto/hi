@@ -56,6 +56,10 @@
           var sysLight = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
           var activeTheme = savedTheme || sysLight;
           root.setAttribute('data-theme', activeTheme);
+          root.setAttribute(
+            'data-background-effects',
+            localStorage.getItem('ttp-background-effects') === 'false' ? 'off' : 'on'
+          );
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', activeTheme === 'dark' ? '#080812' : '#f6f5fb');
 

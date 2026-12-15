@@ -12,7 +12,9 @@ interface ColorCustomizerProps {
   colors: ColorPalette;
   hasPendingChanges: boolean;
   justApplied: boolean;
+  backgroundEffectsEnabled: boolean;
   onColorChange: (key: ColorKey, hexValue: string) => void;
+  onBackgroundEffectsChange: (enabled: boolean) => void;
   onApply: () => void;
   onReset: () => void;
   onClose: () => void;
@@ -28,7 +30,9 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
   colors,
   hasPendingChanges,
   justApplied,
+  backgroundEffectsEnabled,
   onColorChange,
+  onBackgroundEffectsChange,
   onApply,
   onReset,
   onClose,
@@ -157,6 +161,31 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
             </div>
           );
         })}
+      </div>
+
+      <div className="cc-background-row">
+        <div className="cc-label-group">
+          <span className="cc-label">{copy.backgroundEffectsLabel}</span>
+          <span className="cc-var">{copy.backgroundEffectsHint}</span>
+        </div>
+        <button
+          type="button"
+          className={`cc-switch${backgroundEffectsEnabled ? ' is-on' : ''}`}
+          role="switch"
+          aria-checked={backgroundEffectsEnabled}
+          aria-label={copy.backgroundEffectsLabel}
+          onClick={() => onBackgroundEffectsChange(!backgroundEffectsEnabled)}
+          tabIndex={tabIndex}
+        >
+          <span className="cc-switch-track" aria-hidden="true">
+            <span />
+          </span>
+          <span className="cc-switch-state">
+            {backgroundEffectsEnabled
+              ? copy.backgroundEffectsOn
+              : copy.backgroundEffectsOff}
+          </span>
+        </button>
       </div>
 
       <div className="cc-foot">

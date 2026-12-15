@@ -100,6 +100,10 @@ export interface TranslationBundle {
     applyBtn: string;
     appliedBtn: string;
     resetBtn: string;
+    backgroundEffectsLabel: string;
+    backgroundEffectsHint: string;
+    backgroundEffectsOn: string;
+    backgroundEffectsOff: string;
     fieldLabels: {
       accent: string;
       accent2: string;
@@ -263,6 +267,10 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       applyBtn: 'Áp dụng',
       appliedBtn: 'Đã áp dụng ✓',
       resetBtn: 'Khôi phục mặc định',
+      backgroundEffectsLabel: 'Hiệu ứng nền',
+      backgroundEffectsHint: 'Ánh sáng, đốm và hạt chuyển động',
+      backgroundEffectsOn: 'Bật',
+      backgroundEffectsOff: 'Tắt',
       fieldLabels: {
         accent: 'Màu chủ đạo',
         accent2: 'Màu nhấn phụ',
@@ -424,6 +432,10 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       applyBtn: 'Apply',
       appliedBtn: 'Applied ✓',
       resetBtn: 'Reset to Default',
+      backgroundEffectsLabel: 'Background effects',
+      backgroundEffectsHint: 'Glow, blobs, and animated particles',
+      backgroundEffectsOn: 'On',
+      backgroundEffectsOff: 'Off',
       fieldLabels: {
         accent: 'Primary Color',
         accent2: 'Secondary Accent',

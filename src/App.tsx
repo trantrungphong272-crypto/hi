@@ -26,6 +26,11 @@ import {
   type Language,
 } from './utils/i18n';
 import { computeScrollProgress, splitGraphemes } from './utils/navbar';
+import {
+  applyBackgroundEffects,
+  loadStoredBackgroundEffects,
+  saveBackgroundEffects,
+} from './utils/backgroundEffects';
 
 function getInitialTheme(): ThemeMode {
   if (typeof document !== 'undefined') {
@@ -37,6 +42,9 @@ function getInitialTheme(): ThemeMode {
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [lang, setLang] = useState<Language>(() => loadStoredLanguage());
+  const [backgroundEffectsEnabled, setBackgroundEffectsEnabled] = useState(
+    () => loadStoredBackgroundEffects()
+  );
   const [activeSection, setActiveSection] = useState<string>('#home');
   const [colorOverrides, setColorOverrides] = useState<StoredColorOverrides>(
     () => loadStoredColors()
@@ -61,6 +69,15 @@ export default function App() {
   }, []);
 
   const t = TRANSLATIONS[lang];
+
+  useEffect(() => {
+    applyBackgroundEffects(backgroundEffectsEnabled);
+  }, [backgroundEffectsEnabled]);
+
+  const handleBackgroundEffectsChange = useCallback((enabled: boolean) => {
+    setBackgroundEffectsEnabled(enabled);
+    saveBackgroundEffects(enabled);
+  }, []);
 
   /* =====================================================
      1. ĐỒNG BỘ THEME SÁNG / TỐI & NGÔN NGỮ (VI / EN)
@@ -320,6 +337,7 @@ export default function App() {
     function drawStatic() {
       if (!ctx) return;
       ctx.clearRect(0, 0, w, h);
+      if (root.dataset.backgroundEffects === 'off') return;
       for (let i = 0; i < dots.length; i++) {
         const p = dots[i];
         const color = i % 3 === 0 ? accent3Rgb : rgb;
@@ -346,6 +364,11 @@ export default function App() {
 
     function frame() {
       if (!ctx) return;
+      if (root.dataset.backgroundEffects === 'off') {
+        stop();
+        ctx.clearRect(0, 0, w, h);
+        return;
+      }
       ctx.clearRect(0, 0, w, h);
 
       for (let i = 0; i < dots.length; i++) {
@@ -404,7 +427,11 @@ export default function App() {
     }
 
     function start() {
-      if (running || reduceMotion) return;
+      if (
+        running ||
+        reduceMotion ||
+        root.dataset.backgroundEffects === 'off'
+      ) return;
       running = true;
       raf = requestAnimationFrame(frame);
     }
@@ -436,8 +463,19 @@ export default function App() {
     };
 
     const onVisibilityChange = () => {
-      if (document.hidden) stop();
+      if (document.hidden || root.dataset.backgroundEffects === 'off') stop();
       else start();
+    };
+
+    const onBackgroundEffectsChange = () => {
+      if (root.dataset.backgroundEffects === 'off') {
+        stop();
+        ctx.clearRect(0, 0, w, h);
+      } else if (reduceMotion) {
+        drawStatic();
+      } else if (!document.hidden) {
+        start();
+      }
     };
 
     const onPaletteOrThemeChange = () => {
@@ -458,6 +496,7 @@ export default function App() {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerleave', onPointerLeave, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('backgroundeffectschange', onBackgroundEffectsChange);
     document.addEventListener('themechange', onPaletteOrThemeChange);
     document.addEventListener('colorchange', onPaletteOrThemeChange);
 
@@ -468,6 +507,7 @@ export default function App() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('backgroundeffectschange', onBackgroundEffectsChange);
       document.removeEventListener('themechange', onPaletteOrThemeChange);
       document.removeEventListener('colorchange', onPaletteOrThemeChange);
     };
@@ -866,7 +906,9 @@ export default function App() {
         colors={effectiveColors}
         hasPendingChanges={hasPendingChanges}
         justApplied={justApplied}
+        backgroundEffectsEnabled={backgroundEffectsEnabled}
         onColorChange={handleColorChange}
+        onBackgroundEffectsChange={handleBackgroundEffectsChange}
         onApply={handleApplyColors}
         onReset={handleResetColors}
         onClose={handleCloseCustomizer}
