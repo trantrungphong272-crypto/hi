@@ -252,8 +252,8 @@ html[data-theme="light"] .nav-shell.compact .nav{
   padding-right:4px;
 }
 .brand-mark{
-  width:44px;height:44px;border-radius:50%;
-  display:block;object-fit:cover;
+  width:48px;height:48px;
+  display:block;object-fit:contain;
   box-shadow:0 0 18px rgba(var(--accent-rgb),.48),inset 0 1px 1px rgba(255,255,255,.35);
   transition:transform .48s var(--ease-spring),box-shadow .4s ease;
 }
@@ -1614,7 +1614,7 @@ footer .heart{color:var(--accent);display:inline-block;animation:beat 1.6s ease-
     backdrop-filter:blur(20px) saturate(175%);
   }
   .nav-shell.compact .nav{height:42px}
-  .brand-mark{width:36px;height:36px}
+  .brand-mark{width:40px;height:40px}
   .brand-text{display:inline;font-size:13.2px}
   .nav-center{display:none}
   .burger{display:flex}

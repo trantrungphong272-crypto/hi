@@ -788,7 +788,7 @@ export const MagicNavbar: React.FC<MagicNavbarProps> = ({
             aria-label={t.nav.brandAria}
             onClick={() => onSelectSection('#home')}
           >
-            <img className="brand-mark" src="/brand/kenken-mark.png" alt="" />
+            <img className="brand-mark" src="/brand/kenken-logo.png" alt="" />
             <span className="brand-text">Trần Trung Phong</span>
           </a>
 
