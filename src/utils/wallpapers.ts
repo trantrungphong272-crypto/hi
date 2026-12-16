@@ -3,7 +3,14 @@ export const WALLPAPER_OVERLAY_STORAGE_KEY = 'ttp-wallpaper-overlay';
 export const WALLPAPER_ENABLED_STORAGE_KEY = 'ttp-wallpaper-enabled';
 
 export interface WallpaperPreset {
-  id: 'default' | 'cosmic-dream' | 'aurora-blue';
+  id:
+    | 'default'
+    | 'cosmic-dream'
+    | 'aurora-blue'
+    | 'arctic-lights'
+    | 'fuji-autumn'
+    | 'emerald-falls'
+    | 'alpine-bloom';
   name: string;
   source: string | null;
   position: string;
@@ -26,6 +33,30 @@ export const WALLPAPER_PRESETS: readonly WallpaperPreset[] = [
     id: 'aurora-blue',
     name: 'Aurora Blue',
     source: '/wallpapers/aurora-blue.webp',
+    position: 'center',
+  },
+  {
+    id: 'arctic-lights',
+    name: 'Arctic Lights',
+    source: '/wallpapers/arctic-lights.webp',
+    position: 'center',
+  },
+  {
+    id: 'fuji-autumn',
+    name: 'Fuji Autumn',
+    source: '/wallpapers/fuji-autumn.webp',
+    position: 'center',
+  },
+  {
+    id: 'emerald-falls',
+    name: 'Emerald Falls',
+    source: '/wallpapers/emerald-falls.webp',
+    position: 'center',
+  },
+  {
+    id: 'alpine-bloom',
+    name: 'Alpine Bloom',
+    source: '/wallpapers/alpine-bloom.webp',
     position: 'center',
   },
 ];
