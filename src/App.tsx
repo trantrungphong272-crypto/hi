@@ -31,6 +31,16 @@ import {
   loadStoredBackgroundEffects,
   saveBackgroundEffects,
 } from './utils/backgroundEffects';
+import {
+  getWallpaperPreset,
+  loadWallpaperEnabled,
+  loadStoredWallpaper,
+  loadStoredWallpaperOverlay,
+  saveWallpaper,
+  saveWallpaperEnabled,
+  saveWallpaperOverlay,
+  type WallpaperPreset,
+} from './utils/wallpapers';
 
 function getInitialTheme(): ThemeMode {
   if (typeof document !== 'undefined') {
@@ -51,6 +61,23 @@ export default function App() {
   );
   const [draftOverrides, setDraftOverrides] = useState<StoredColorOverrides>(
     () => loadStoredColors()
+  );
+  const [wallpaper, setWallpaper] = useState<WallpaperPreset['id']>(
+    () => loadStoredWallpaper()
+  );
+  const [wallpaperEnabled, setWallpaperEnabled] = useState(
+    () => loadWallpaperEnabled()
+  );
+  const [draftWallpaperEnabled, setDraftWallpaperEnabled] = useState(
+    () => loadWallpaperEnabled()
+  );
+  const [draftWallpaper, setDraftWallpaper] =
+    useState<WallpaperPreset['id']>(() => loadStoredWallpaper());
+  const [wallpaperOverlay, setWallpaperOverlay] = useState(
+    () => loadStoredWallpaperOverlay()
+  );
+  const [draftWallpaperOverlay, setDraftWallpaperOverlay] = useState(
+    () => loadStoredWallpaperOverlay()
   );
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [justApplied, setJustApplied] = useState(false);
@@ -144,17 +171,23 @@ export default function App() {
 
   const handleOpenCustomizer = useCallback(() => {
     setDraftOverrides(colorOverrides);
+    setDraftWallpaper(wallpaper);
+    setDraftWallpaperEnabled(wallpaperEnabled);
+    setDraftWallpaperOverlay(wallpaperOverlay);
     setJustApplied(false);
     setCustomizerOpen(true);
-  }, [colorOverrides]);
+  }, [colorOverrides, wallpaper, wallpaperEnabled, wallpaperOverlay]);
 
   const handleCloseCustomizer = useCallback(() => {
     setCustomizerOpen(false);
     setDraftOverrides(colorOverrides);
+    setDraftWallpaper(wallpaper);
+    setDraftWallpaperEnabled(wallpaperEnabled);
+    setDraftWallpaperOverlay(wallpaperOverlay);
     setJustApplied(false);
     applyColorsToRoot(colorOverrides);
     document.dispatchEvent(new CustomEvent('colorchange'));
-  }, [colorOverrides]);
+  }, [colorOverrides, wallpaper, wallpaperEnabled, wallpaperOverlay]);
 
   const handleColorChange = useCallback((key: ColorKey, rawHex: string) => {
     const normalized = normalizeHex(rawHex);
@@ -169,11 +202,38 @@ export default function App() {
     });
   }, []);
 
+  const handleWallpaperSelect = useCallback(
+    (id: WallpaperPreset['id']) => {
+      setJustApplied(false);
+      setDraftWallpaper(id);
+    },
+    []
+  );
+
+  const handleWallpaperOverlayChange = useCallback((value: number) => {
+    setJustApplied(false);
+    setDraftWallpaperOverlay(value);
+  }, []);
+
+  const handleWallpaperEnabledChange = useCallback((enabled: boolean) => {
+    setJustApplied(false);
+    setDraftWallpaperEnabled(enabled);
+  }, []);
+
   const handleApplyColors = useCallback(() => {
     const committed: StoredColorOverrides = { ...draftOverrides };
     setColorOverrides(committed);
     applyColorsToRoot(committed);
     saveStoredColors(committed);
+    setWallpaper(draftWallpaper);
+    setDraftWallpaper(draftWallpaper);
+    setWallpaperOverlay(draftWallpaperOverlay);
+    setDraftWallpaperOverlay(draftWallpaperOverlay);
+    setWallpaperEnabled(draftWallpaperEnabled);
+    setDraftWallpaperEnabled(draftWallpaperEnabled);
+    saveWallpaper(draftWallpaper);
+    saveWallpaperOverlay(draftWallpaperOverlay);
+    saveWallpaperEnabled(draftWallpaperEnabled);
     document.dispatchEvent(new CustomEvent('colorchange'));
     setJustApplied(true);
     if (appliedTimerRef.current !== null) {
@@ -182,13 +242,27 @@ export default function App() {
     appliedTimerRef.current = window.setTimeout(() => {
       setJustApplied(false);
     }, 1800);
-  }, [draftOverrides]);
+  }, [
+    draftOverrides,
+    draftWallpaper,
+    draftWallpaperEnabled,
+    draftWallpaperOverlay,
+  ]);
 
   const handleResetColors = useCallback(() => {
     clearStoredColors();
     resetRootColors();
     setColorOverrides({});
     setDraftOverrides({});
+    setWallpaper('default');
+    setDraftWallpaper('default');
+    setWallpaperOverlay(58);
+    setDraftWallpaperOverlay(58);
+    setWallpaperEnabled(false);
+    setDraftWallpaperEnabled(false);
+    saveWallpaper('default');
+    saveWallpaperOverlay(58);
+    saveWallpaperEnabled(false);
     setJustApplied(false);
     document.dispatchEvent(new CustomEvent('colorchange'));
   }, []);
@@ -607,11 +681,30 @@ export default function App() {
   const hasPendingChanges = !areColorOverridesEqual(
     draftOverrides,
     colorOverrides
-  );
+  ) ||
+    draftWallpaper !== wallpaper ||
+    draftWallpaperEnabled !== wallpaperEnabled ||
+    draftWallpaperOverlay !== wallpaperOverlay;
   const currentYear = new Date().getFullYear();
 
   return (
     <>
+      {(() => {
+        const preset = getWallpaperPreset(wallpaper);
+        if (!wallpaperEnabled || !preset.source) return null;
+        return (
+          <div
+            className="site-wallpaper"
+            aria-hidden="true"
+            style={{
+              '--wallpaper-image': `url("${preset.source}")`,
+              '--wallpaper-position': preset.position,
+              '--wallpaper-overlay': `${wallpaperOverlay / 100}`,
+            } as React.CSSProperties}
+          />
+        );
+      })()}
+
       {/* ================= BACKDROP ================= */}
       <div className="backdrop" aria-hidden="true">
         <div className="glow" />
@@ -907,8 +1000,16 @@ export default function App() {
         hasPendingChanges={hasPendingChanges}
         justApplied={justApplied}
         backgroundEffectsEnabled={backgroundEffectsEnabled}
+        draftWallpaper={draftWallpaper}
+        wallpaperEnabled={wallpaperEnabled}
+        draftWallpaperEnabled={draftWallpaperEnabled}
+        wallpaperOverlay={wallpaperOverlay}
+        draftWallpaperOverlay={draftWallpaperOverlay}
         onColorChange={handleColorChange}
         onBackgroundEffectsChange={handleBackgroundEffectsChange}
+        onWallpaperSelect={handleWallpaperSelect}
+        onWallpaperOverlayChange={handleWallpaperOverlayChange}
+        onWallpaperEnabledChange={handleWallpaperEnabledChange}
         onApply={handleApplyColors}
         onReset={handleResetColors}
         onClose={handleCloseCustomizer}

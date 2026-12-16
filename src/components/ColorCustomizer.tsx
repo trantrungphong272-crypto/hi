@@ -5,6 +5,10 @@ import {
   type ColorPalette,
 } from '../utils/colors';
 import { TRANSLATIONS, type Language } from '../utils/i18n';
+import {
+  WALLPAPER_PRESETS,
+  type WallpaperPreset,
+} from '../utils/wallpapers';
 
 interface ColorCustomizerProps {
   lang: Language;
@@ -13,8 +17,16 @@ interface ColorCustomizerProps {
   hasPendingChanges: boolean;
   justApplied: boolean;
   backgroundEffectsEnabled: boolean;
+  draftWallpaper: WallpaperPreset['id'];
+  wallpaperEnabled: boolean;
+  draftWallpaperEnabled: boolean;
+  wallpaperOverlay: number;
+  draftWallpaperOverlay: number;
   onColorChange: (key: ColorKey, hexValue: string) => void;
   onBackgroundEffectsChange: (enabled: boolean) => void;
+  onWallpaperSelect: (id: WallpaperPreset['id']) => void;
+  onWallpaperOverlayChange: (value: number) => void;
+  onWallpaperEnabledChange: (enabled: boolean) => void;
   onApply: () => void;
   onReset: () => void;
   onClose: () => void;
@@ -31,8 +43,16 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
   hasPendingChanges,
   justApplied,
   backgroundEffectsEnabled,
+  draftWallpaper,
+  wallpaperEnabled,
+  draftWallpaperEnabled,
+  wallpaperOverlay,
+  draftWallpaperOverlay,
   onColorChange,
   onBackgroundEffectsChange,
+  onWallpaperSelect,
+  onWallpaperOverlayChange,
+  onWallpaperEnabledChange,
   onApply,
   onReset,
   onClose,
@@ -87,7 +107,10 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
         className="cc-preview"
         data-testid="cc-live-preview"
         style={{
-          background: `radial-gradient(circle at 18% 15%, ${colors.accent}2e, transparent 58%), radial-gradient(circle at 86% 80%, ${colors.accent3}2e, transparent 58%), ${colors.bg}`,
+          backgroundImage:
+            draftWallpaperEnabled && draftWallpaper !== 'default'
+              ? `linear-gradient(rgba(5,7,20,${draftWallpaperOverlay / 100}), rgba(5,7,20,${draftWallpaperOverlay / 100})), url(${WALLPAPER_PRESETS.find((preset) => preset.id === draftWallpaper)?.source})`
+              : `radial-gradient(circle at 18% 15%, ${colors.accent}2e, transparent 58%), radial-gradient(circle at 86% 80%, ${colors.accent3}2e, transparent 58%), ${colors.bg}`,
           borderColor: `${colors.accent}44`,
         }}
       >
@@ -123,7 +146,7 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
       </div>
 
       <div className="cc-list">
-        {COLOR_FIELDS.map((field) => {
+        {COLOR_FIELDS.filter((field) => field.key !== 'bg').map((field) => {
           const inputId = `cc-input-${field.key}`;
           const value = colors[field.key];
           const label = copy.fieldLabels[field.key] ?? field.label;
@@ -161,6 +184,99 @@ export const ColorCustomizer: React.FC<ColorCustomizerProps> = ({
             </div>
           );
         })}
+      </div>
+
+      <div className="cc-wallpaper">
+        <div className="cc-wallpaper-head">
+          <div className="cc-label-group">
+            <span className="cc-label">
+              {lang === 'vi' ? 'Hình nền website — WALLPAPER' : 'WEBSITE WALLPAPER'}
+            </span>
+            <span className="cc-wallpaper-description">
+              Choose a wallpaper for your experience.
+            </span>
+            <span className="cc-var">
+              {WALLPAPER_PRESETS.find((preset) => preset.id === draftWallpaper)?.name ??
+                WALLPAPER_PRESETS[0].name}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`cc-switch${draftWallpaperEnabled ? ' is-on' : ''}`}
+            role="switch"
+            aria-checked={draftWallpaperEnabled}
+            aria-label={lang === 'vi' ? 'Bật hình nền website' : 'Enable website wallpaper'}
+            onClick={() => onWallpaperEnabledChange(!draftWallpaperEnabled)}
+            tabIndex={tabIndex}
+          >
+            <span className="cc-switch-track" aria-hidden="true"><span /></span>
+            <span className="cc-switch-state">
+              {draftWallpaperEnabled ? 'ON' : 'OFF'}
+            </span>
+          </button>
+        </div>
+
+        {draftWallpaperEnabled && (
+        <>
+        <div className="cc-wallpaper-grid" role="radiogroup" aria-label={
+          lang === 'vi' ? 'Thư viện hình nền' : 'Wallpaper library'
+        }>
+          {WALLPAPER_PRESETS.filter((preset) => preset.source).map((preset) => {
+            const active = draftWallpaper === preset.id;
+            return (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`cc-wallpaper-card${active ? ' is-selected' : ''}`}
+                key={preset.id}
+                onClick={() => onWallpaperSelect(preset.id)}
+                tabIndex={tabIndex}
+                title={preset.name}
+              >
+                <span
+                  className="cc-wallpaper-thumb"
+                  style={
+                    preset.source
+                      ? { backgroundImage: `url(${preset.source})` }
+                      : undefined
+                  }
+                >
+                  {active && (
+                    <span className="cc-wallpaper-check" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </span>
+                  )}
+                </span>
+                <span className="cc-wallpaper-name">{preset.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {WALLPAPER_PRESETS.some(
+          (preset) => preset.id === draftWallpaper && preset.source
+        ) && (
+          <label className="cc-overlay-control">
+            <span>{lang === 'vi' ? 'Độ tối lớp phủ' : 'Overlay darkness'}</span>
+            <input
+              type="range"
+              min="35"
+              max="72"
+              step="1"
+              value={draftWallpaperOverlay}
+              tabIndex={tabIndex}
+              onChange={(event) =>
+                onWallpaperOverlayChange(Number(event.currentTarget.value))
+              }
+            />
+            <span className="cc-overlay-value">{draftWallpaperOverlay}%</span>
+          </label>
+        )}
+        </>
+        )}
       </div>
 
       <div className="cc-background-row">
