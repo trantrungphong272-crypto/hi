@@ -206,8 +206,6 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         { name: 'JavaScript', level: 85 },
         { name: 'Python', level: 80 },
         { name: 'C++', level: 72 },
-        { name: 'Git & GitHub', level: 76 },
-        { name: 'UI / UX cơ bản', level: 68 },
       ],
     },
     quotes: {
@@ -371,8 +369,6 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
         { name: 'JavaScript', level: 85 },
         { name: 'Python', level: 80 },
         { name: 'C++', level: 72 },
-        { name: 'Git & GitHub', level: 76 },
-        { name: 'Basic UI / UX', level: 68 },
       ],
     },
     quotes: {
