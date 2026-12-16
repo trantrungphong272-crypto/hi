@@ -24,3 +24,11 @@ test('TRANSLATIONS keeps matching structure for both vi and en', () => {
   assert.equal(TRANSLATIONS.vi.quotes.items.length, TRANSLATIONS.en.quotes.items.length);
   assert.equal(TRANSLATIONS.vi.hero.roles.length, TRANSLATIONS.en.hero.roles.length);
 });
+
+test('skills omit GitHub and UI/UX entries in both languages', () => {
+  for (const language of [TRANSLATIONS.vi, TRANSLATIONS.en]) {
+    const skillNames = language.skills.items.map(({ name }) => name);
+    assert.equal(skillNames.includes('Git & GitHub'), false);
+    assert.equal(skillNames.some((name) => name.toLowerCase().includes('ui / ux')), false);
+  }
+});
