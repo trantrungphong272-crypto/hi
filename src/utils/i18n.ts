@@ -217,8 +217,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
           author: '— Trần Trung Phong',
         },
         {
-          text: 'Đừng quên đi ỉa mà không chùi đít và mang giấy theo…',
-          author: '— Bài học “vui” nhưng nhớ đời',
+          text: 'Đừng bao giờ ngừng học hỏi và nuôi dưỡng sự thấu hiểu mỗi ngày.',
+          author: '— Một triết lý sống giản dị để hoàn thiện bản thân',
         },
       ],
     },
@@ -380,8 +380,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
           author: '— Trần Trung Phong',
         },
         {
-          text: 'Never forget to wipe and bring toilet paper along…',
-          author: '— A funny but unforgettable life lesson',
+          text: 'Never stop learning and cultivating understanding every day.',
+          author: '— A simple life philosophy for self-improvement',
         },
       ],
     },
